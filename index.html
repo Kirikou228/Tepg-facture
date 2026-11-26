@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TEPG Facturation</title>
+<style>
+:root{--navy:#0f2a4a;--yel:#f5b81c;--blue:#1f7bbf;--bg:#f2f4f8}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.4 system-ui,sans-serif;background:var(--bg);color:#1b2433}
+header{background:var(--navy);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px}
+header h1{font-size:17px;margin:0}
+header small{color:var(--yel)}
+.hlogo{height:42px;width:42px;border-radius:50%;background:#fff;object-fit:contain;flex:none}
+.logo-fb{display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--navy);background:#fff;border-radius:50%;font-size:12px;width:42px;height:42px;flex:none}
+nav{display:flex;background:#fff;border-bottom:3px solid var(--yel);position:sticky;top:0;z-index:5}
+nav button{flex:1;padding:12px 2px;border:0;background:none;font:inherit;font-weight:600;color:var(--navy);font-size:14px}
+nav button.on{background:var(--yel)}
+main{max-width:860px;margin:0 auto;padding:12px}
+.card{background:#fff;border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px #0002}
+input,select,textarea{width:100%;padding:10px;border:1px solid #c6cdd9;border-radius:8px;font:inherit;background:#fff}
+label{display:block;font-size:12px;font-weight:600;color:#55627a;margin:8px 0 3px}
+.btn{padding:10px 14px;border:0;border-radius:8px;background:var(--navy);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+.btn.y{background:var(--yel);color:var(--navy)}
+.btn.g{background:#e6eaf1;color:var(--navy)}
+.btn.r{background:#c0392b}
+.btn.s{padding:6px 10px;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1;min-width:130px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.stat{background:#fff;border-radius:12px;padding:10px;text-align:center;box-shadow:0 1px 3px #0002}
+.stat b{display:block;font-size:15px;color:var(--navy)}
+.stat small{color:#667}
+.badge{padding:2px 8px;border-radius:99px;font-size:12px;font-weight:700}
+.Payée{background:#d6f5de;color:#146c2e}
+.Partielle{background:#fff0c2;color:#8a5a00}
+.Impayée{background:#fddcdc;color:#a12020}
+.inv{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.lr{display:grid;grid-template-columns:1fr 54px 86px 30px;gap:6px;margin-bottom:6px;align-items:center}
+.lr .x{padding:6px 0}
+.tot{text-align:right;font-size:15px}
+.tot div{margin:3px 0}
+.tot .big{font-size:18px;font-weight:800;color:var(--navy)}
+.muted{color:#667;font-size:13px}
+/* Facture imprimable */
+.sheet{background:#fff;max-width:780px;margin:0 auto;padding:22px;box-shadow:0 1px 6px #0003;font-size:13px;color:#111}
+.sh-head{display:flex;justify-content:space-between;gap:12px;border-bottom:3px solid var(--yel);padding-bottom:10px}
+.sh-logo img,.sh-logo .logo-fb{height:90px;width:90px;object-fit:contain;border-radius:0;background:none;font-size:22px}
+.sh-co{text-align:right;line-height:1.5}
+.sh-co b{font-size:17px;color:var(--navy)}
+.sheet h2{color:var(--navy);margin:14px 0 6px;font-size:20px}
+.sh-meta{display:flex;justify-content:space-between;gap:12px;margin-bottom:10px}
+.sh-meta>div{flex:1;background:#f5f7fb;padding:8px;border-radius:6px}
+.sheet table{width:100%;border-collapse:collapse;margin:8px 0}
+.sheet th{background:var(--navy);color:#fff;padding:6px;text-align:left}
+.sheet td{padding:6px;border-bottom:1px solid #dde2ea}
+.sheet .n{text-align:right;white-space:nowrap}
+.sheet .tt{margin-left:auto;width:260px}
+.sheet .tt div{display:flex;justify-content:space-between;padding:3px 0}
+.sheet .tt .gt{background:var(--yel);color:var(--navy);font-weight:800;padding:6px;font-size:15px}
+.sign{display:flex;justify-content:space-between;margin-top:26px}
+.sign div{width:45%;border-top:1px solid #999;padding-top:4px;text-align:center;font-size:12px;color:#555}
+@page{size:A4;margin:12mm}
+@media print{
+ header,nav,.noprint{display:none!important}
+ body{background:#fff}
+ main{padding:0;max-width:none}
+ .sheet{box-shadow:none;padding:0;max-width:none}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<header>
+  <div id="hlogo"></div>
+  <div><h1>TEPG Facturation</h1><small>Électricité &amp; Plomberie Générale</small></div>
+</header>
+<nav>
+  <button data-v="list" onclick="go('list')">Factures</button>
+  <button data-v="new" onclick="newInv()">+ Nouvelle</button>
+  <button data-v="clients" onclick="go('clients')">Clients</button>
+  <button data-v="settings" onclick="go('settings')">Réglages</button>
+</nav>
+<main id="app"></main>
+
+<script>
+const KEY='tepg_db_v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const today=()=>new Date().toISOString().slice(0,10);
+const dfr=d=>d?d.split('-').reverse().join('/'):'';
+const num=s=>parseFloat(String(s).replace(/\s/g,'').replace(',','.'))||0;
+const fmt=n=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(Math.round(n*100)/100).replace(/[\u202f\u00a0]/g,' ');
+
+function defaults(){return{
+ settings:{nom:'TEPG',slogan:"Travaux d'Électricité & Plomberie Générale",adresse:'',tel:'',email:'',nif:'',devise:'FCFA',tva:0,prefixe:'TEPG',paiement:'',conditions:'Paiement à réception de la facture.',logo:''},
+ clients:[],invoices:[],counter:{}}}
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.settings){d.counter=d.counter||{};return d}}catch(e){}return defaults()}
+let db=load(),cur=null;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert("Impossible d'enregistrer (stockage plein ?)")}}
+
+/* ---------- Calculs ---------- */
+function totals(i){
+ const sub=i.lignes.reduce((s,l)=>s+num(l.qte)*num(l.pu),0);
+ const rem=sub*num(i.remise)/100, ht=sub-rem, tva=ht*num(i.tva)/100, ttc=ht+tva;
+ return{sub,rem,ht,tva,ttc,reste:ttc-num(i.paye)}}
+function statut(i){const t=totals(i),p=num(i.paye);return t.ttc>0&&p>=t.ttc-0.5?'Payée':p>0?'Partielle':'Impayée'}
+
+/* ---------- Montant en lettres ---------- */
+const U=["zéro","un","deux","trois","quatre","cinq","six","sept","huit","neuf","dix","onze","douze","treize","quatorze","quinze","seize"];
+const T=["","","vingt","trente","quarante","cinquante","soixante"];
+function b100(n,f){
+ if(n<17)return U[n];
+ if(n<20)return'dix-'+U[n-10];
+ if(n<70){const t=T[Math.floor(n/10)],u=n%10;return u==0?t:u==1?t+' et un':t+'-'+U[u]}
+ if(n<80)return n==71?'soixante et onze':'soixante-'+b100(n-60,f);
+ if(n==80)return f?'quatre-vingts':'quatre-vingt';
+ return'quatre-vingt-'+b100(n-80,f)}
+function b1000(n,f){
+ const h=Math.floor(n/100),r=n%100;
+ if(!h)return b100(r,f);
+ const s=h==1?'cent':U[h]+' cent';
+ if(!r)return(h>1&&f)?s+'s':s;
+ return s+' '+b100(r,f)}
+function words(n){
+ n=Math.round(n);if(n<=0)return'zéro';
+ const mi=Math.floor(n/1e6),k=Math.floor(n%1e6/1000),r=n%1000,o=[];
+ if(mi)o.push(mi==1?'un million':b1000(mi,true)+' millions');
+ if(k)o.push(k==1?'mille':b1000(k,false)+' mille');
+ if(r)o.push(b1000(r,true));
+ return o.join(' ')}
+
+/* ---------- Logo ---------- */
+function logoFail(el){const d=document.createElement('div');d.className='logo-fb';d.textContent='TEPG';el.replaceWith(d)}
+function logoHTML(cls){return`<img class="${cls||''}" src="${esc(db.settings.logo||'logo.jpg')}" alt="logo" onerror="logoFail(this)">`}
+function hdr(){$('#hlogo').innerHTML=logoHTML('hlogo')}
+
+/* ---------- Navigation ---------- */
+function go(v,arg){
+ const map={list:'list',view:'list',edit:'new',clients:'clients',settings:'settings'};
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v==map[v]));
+ ({list:vList,edit:vEdit,view:vView,clients:vClients,settings:vSettings})[v](arg);
+ window.scrollTo(0,0)}
+
+/* ---------- Liste des factures ---------- */
+function vList(){
+ const d=db.settings.devise,a=db.invoices.reduce((x,i)=>{const t=totals(i);x.f+=t.ttc;x.p+=num(i.paye);return x},{f:0,p:0});
+ $('#app').innerHTML=`
+ <div class="stats">
+  <div class="stat"><b>${fmt(a.f)}</b><small>Facturé (${esc(d)})</small></div>
+  <div class="stat"><b>${fmt(a.p)}</b><small>Encaissé</small></div>
+  <div class="stat"><b>${fmt(a.f-a.p)}</b><small>Reste à payer</small></div>
+ </div>
+ <input id="q" placeholder="Rechercher (numéro, client)…" oninput="rows(this.value)" style="margin-bottom:12px">
+ <div id="rows"></div>`;
+ rows('')}
+function rows(q){
+ const d=db.settings.devise;
+ const l=db.invoices.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.numero.localeCompare(a.numero))
+  .filter(i=>(i.numero+' '+i.client).toLowerCase().includes(q.toLowerCase()));
+ $('#rows').innerHTML=l.length?l.map(i=>{const t=totals(i),s=statut(i);return`
+ <div class="card">
+  <div class="inv">
+   <div><b>${esc(i.numero)}</b><br>${esc(i.client)}<br><span class="muted">${dfr(i.date)}</span></div>
+   <div style="text-align:right"><b>${fmt(t.ttc)} ${esc(d)}</b><br><span class="badge ${s}">${s}</span>${t.reste>0.5&&num(i.paye)>0?`<br><span class="muted">Reste ${fmt(t.reste)}</span>`:''}</div>
+  </div>
+  <div class="acts">
+   <button class="btn s" onclick="go('view','${i.id}')">Voir / Imprimer</button>
+   <button class="btn s g" onclick="editInv('${i.id}')">Modifier</button>
+   <button class="btn s y" onclick="pay('${i.id}')">+ Paiement</button>
+   <button class="btn s g" onclick="dup('${i.id}')">Dupliquer</button>
+   <button class="btn s r" onclick="del('${i.id}')">Supprimer</button>
+  </div>
+ </div>`}).join(''):'<div class="card muted">Aucune facture. Touchez « + Nouvelle » pour commencer.</div>'}
+function pay(id){
+ const i=db.invoices.find(x=>x.id==id),t=totals(i);
+ const m=prompt('Montant reçu ('+db.settings.devise+')\nReste à payer : '+fmt(t.reste),Math.max(0,Math.round(t.reste)));
+ if(m===null)return;const v=num(m);if(v<=0)return;
+ i.paye=num(i.paye)+v;save();vList()}
+function del(id){
+ const i=db.invoices.find(x=>x.id==id);
+ if(confirm('Supprimer la facture '+i.numero+' ?')){db.invoices=db.invoices.filter(x=>x.id!=id);save();vList()}}
+function dup(id){
+ const i=JSON.parse(JSON.stringify(db.invoices.find(x=>x.id==id)));
+ i.id=uid();i.numero='';i.date=today();i.echeance='';i.paye=0;i.isNew=true;cur=i;go('edit')}
+
+/* ---------- Création / modification ---------- */
+function newInv(){
+ cur={id:uid(),numero:'',client:'',tel:'',adresse:'',date:today(),echeance:'',lignes:[{d:'',qte:1,pu:0}],remise:0,tva:num(db.settings.tva),paye:0,notes:'',isNew:true};
+ go('edit')}
+function editInv(id){cur=JSON.parse(JSON.stringify(db.invoices.find(i=>i.id==id)));go('edit')}
+function invFor(cid){
+ const c=db.clients.find(x=>x.id==cid);newInv();
+ if(c){cur.client=c.nom;cur.tel=c.tel;cur.adresse=c.adresse;go('edit')}}
+function vEdit(){
+ $('#app').innerHTML=`
+ <div class="card">
+  <b>${cur.isNew?'Nouvelle facture':'Facture '+esc(cur.numero)}</b>
+  <label>Client</label>
+  <input value="${esc(cur.client)}" list="cl" placeholder="Nom du client" oninput="cur.client=this.value" onchange="pickClient(this.value)">
+  <datalist id="cl">${db.clients.map(c=>`<option value="${esc(c.nom)}">`).join('')}</datalist>
+  <div class="row">
+   <div><label>Téléphone</label><input id="ctel" value="${esc(cur.tel)}" oninput="cur.tel=this.value"></div>
+   <div><label>Adresse</label><input id="cadr" value="${esc(cur.adresse)}" oninput="cur.adresse=this.value"></div>
+  </div>
+  <div class="row">
+   <div><label>Date</label><input type="date" value="${esc(cur.date)}" oninput="cur.date=this.value"></div>
+   <div><label>Échéance (facultatif)</label><input type="date" value="${esc(cur.echeance)}" oninput="cur.echeance=this.value"></div>
+  </div>
+ </div>
+ <div class="card">
+  <b>Prestations / matériel</b>
+  <div class="muted" style="margin:4px 0">Désignation · Qté · Prix unitaire</div>
+  <div id="lines"></div>
+  <button class="btn s g" onclick="addLine()">+ Ajouter une ligne</button>
+ </div>
+ <div class="card">
+  <div class="row">
+   <div><label>Remise (%)</label><input inputmode="decimal" value="${esc(cur.remise)}" oninput="cur.remise=num(this.value);upd()"></div>
+   <div><label>TVA (%)</label><input inputmode="decimal" value="${esc(cur.tva)}" oninput="cur.tva=num(this.value);upd()"></div>
+   <div><label>Acompte déjà versé</label><input inputmode="decimal" value="${esc(cur.paye)}" oninput="cur.paye=num(this.value);upd()"></div>
+  </div>
+  <label>Notes (facultatif)</label>
+  <textarea rows="2" oninput="cur.notes=this.value">${esc(cur.notes)}</textarea>
+  <div class="tot" id="tot" style="margin-top:10px"></div>
+ </div>
+ <div class="acts">
+  <button class="btn y" onclick="saveInv()">Enregistrer</button>
+  <button class="btn g" onclick="go('list')">Annuler</button>
+ </div>`;
+ lines();upd()}
+function pickClient(n){
+ const c=db.clients.find(x=>x.nom.toLowerCase()==n.trim().toLowerCase());
+ if(c){cur.client=c.nom;cur.tel=c.tel;cur.adresse=c.adresse;$('#ctel').value=c.tel;$('#cadr').value=c.adresse}}
+function lines(){
+ $('#lines').innerHTML=cur.lignes.map((l,k)=>`
+ <div class="lr">
+  <input value="${esc(l.d)}" placeholder="Désignation" oninput="cur.lignes[${k}].d=this.value">
+  <input inputmode="decimal" value="${esc(l.qte)}" oninput="cur.lignes[${k}].qte=num(this.value);upd()">
+  <input inputmode="decimal" value="${esc(l.pu)}" oninput="cur.lignes[${k}].pu=num(this.value);upd()">
+  <button class="btn s r x" onclick="rmLine(${k})">✕</button>
+ </div>`).join('')}
+function addLine(){cur.lignes.push({d:'',qte:1,pu:0});lines()}
+function rmLine(k){cur.lignes.splice(k,1);if(!cur.lignes.length)cur.lignes.push({d:'',qte:1,pu:0});lines();upd()}
+function upd(){
+ const t=totals(cur),d=esc(db.settings.devise);
+ $('#tot').innerHTML=`<div>Sous-total : ${fmt(t.sub)} ${d}</div>`
+  +(t.rem?`<div>Remise : −${fmt(t.rem)} ${d}</div>`:'')
+  +(num(cur.tva)?`<div>TVA (${num(cur.tva)}%) : ${fmt(t.tva)} ${d}</div>`:'')
+  +`<div class="big">Total : ${fmt(t.ttc)} ${d}</div>`
+  +(num(cur.paye)?`<div>Déjà versé : ${fmt(num(cur.paye))} ${d}</div><div><b>Reste à payer : ${fmt(t.reste)} ${d}</b></div>`:'')}
+function saveInv(){
+ if(!cur.client.trim()){alert('Indiquez le nom du client.');return}
+ cur.lignes=cur.lignes.filter(l=>l.d.trim()||num(l.pu));
+ if(!cur.lignes.length){alert('Ajoutez au moins une ligne.');return}
+ if(cur.isNew){
+  const y=(cur.date||today()).slice(0,4);
+  db.counter[y]=(db.counter[y]||0)+1;
+  cur.numero=db.settings.prefixe+'-'+y+'-'+String(db.counter[y]).padStart(3,'0');
+  delete cur.isNew;db.invoices.push(cur)}
+ else{const k=db.invoices.findIndex(i=>i.id==cur.id);db.invoices[k]=cur}
+ if(!db.clients.some(c=>c.nom.toLowerCase()==cur.client.trim().toLowerCase()))
+  db.clients.push({id:uid(),nom:cur.client.trim(),tel:cur.tel,adresse:cur.adresse});
+ save();go('view',cur.id)}
+
+/* ---------- Aperçu / impression ---------- */
+function vView(id){
+ const i=db.invoices.find(x=>x.id==id),s=db.settings,t=totals(i),d=esc(s.devise);
+ const L=x=>x?esc(x)+'<br>':'';
+ $('#app').innerHTML=`
+ <div class="acts noprint" style="margin:0 0 12px">
+  <button class="btn y" onclick="window.print()">Imprimer / Enregistrer en PDF</button>
+  <button class="btn g" onclick="wa('${i.id}')">WhatsApp</button>
+  <button class="btn g" onclick="editInv('${i.id}')">Modifier</button>
+  <button class="btn g" onclick="go('list')">Retour</button>
+ </div>
+ <div class="sheet">
+  <div class="sh-head">
+   <div class="sh-logo">${logoHTML()}</div>
+   <div class="sh-co"><b>${esc(s.nom)}</b><br>${L(s.slogan)}${L(s.adresse)}${s.tel?'Tél : '+esc(s.tel)+'<br>':''}${L(s.email)}${s.nif?'NIF : '+esc(s.nif):''}</div>
+  </div>
+  <h2>FACTURE N° ${esc(i.numero)}</h2>
+  <div class="sh-meta">
+   <div><b>Client</b><br>${esc(i.client)}<br>${L(i.tel)}${L(i.adresse)}</div>
+   <div>Date : <b>${dfr(i.date)}</b><br>${i.echeance?'Échéance : <b>'+dfr(i.echeance)+'</b><br>':''}Statut : <b>${statut(i)}</b></div>
+  </div>
+  <table>
+   <tr><th>Désignation</th><th class="n">Qté</th><th class="n">P.U.</th><th class="n">Total</th></tr>
+   ${i.lignes.map(l=>`<tr><td>${esc(l.d)}</td><td class="n">${fmt(num(l.qte))}</td><td class="n">${fmt(num(l.pu))}</td><td class="n">${fmt(num(l.qte)*num(l.pu))}</td></tr>`).join('')}
+  </table>
+  <div class="tt">
+   <div><span>Sous-total</span><span>${fmt(t.sub)} ${d}</span></div>
+   ${t.rem?`<div><span>Remise (${num(i.remise)}%)</span><span>−${fmt(t.rem)} ${d}</span></div>`:''}
+   ${num(i.tva)?`<div><span>TVA (${num(i.tva)}%)</span><span>${fmt(t.tva)} ${d}</span></div>`:''}
+   <div class="gt"><span>TOTAL</span><span>${fmt(t.ttc)} ${d}</span></div>
+   ${num(i.paye)?`<div><span>Déjà versé</span><span>${fmt(num(i.paye))} ${d}</span></div><div><b>Reste à payer</b><b>${fmt(t.reste)} ${d}</b></div>`:''}
+  </div>
+  <p>Arrêtée la présente facture à la somme de <b>${esc(words(t.ttc))} ${d}</b>.</p>
+  ${i.notes?`<p>${esc(i.notes).replace(/\n/g,'<br>')}</p>`:''}
+  ${s.paiement?`<p><b>Moyens de paiement :</b><br>${esc(s.paiement).replace(/\n/g,'<br>')}</p>`:''}
+  ${s.conditions?`<p class="muted">${esc(s.conditions)}</p>`:''}
+  <div class="sign"><div>Le client</div><div>${esc(s.nom)}</div></div>
+ </div>`}
+function wa(id){
+ const i=db.invoices.find(x=>x.id==id),t=totals(i),s=db.settings;
+ const m=`Facture ${i.numero} - ${s.nom}\nClient : ${i.client}\nDate : ${dfr(i.date)}\nTotal : ${fmt(t.ttc)} ${s.devise}`+(num(i.paye)?`\nReste à payer : ${fmt(t.reste)} ${s.devise}`:'')+(s.paiement?`\n\nPaiement :\n${s.paiement}`:'');
+ window.open('https://wa.me/?text='+encodeURIComponent(m),'_blank')}
+
+/* ---------- Clients ---------- */
+function vClients(){
+ $('#app').innerHTML=`
+ <div class="card">
+  <b>Ajouter un client</b>
+  <label>Nom</label><input id="nn">
+  <div class="row"><div><label>Téléphone</label><input id="nt"></div><div><label>Adresse</label><input id="na"></div></div>
+  <div class="acts"><button class="btn y" onclick="addClient()">Ajouter</button></div>
+ </div>
+ ${db.clients.length?db.clients.slice().sort((a,b)=>a.nom.localeCompare(b.nom)).map(c=>`
+ <div class="card"><div class="inv"><div><b>${esc(c.nom)}</b><br><span class="muted">${esc(c.tel)} ${esc(c.adresse)}</span></div></div>
+  <div class="acts"><button class="btn s y" onclick="invFor('${c.id}')">Nouvelle facture</button><button class="btn s r" onclick="delClient('${c.id}')">Supprimer</button></div></div>`).join(''):'<div class="card muted">Aucun client enregistré.</div>'}`}
+function addClient(){
+ const n=$('#nn').value.trim();if(!n)return;
+ db.clients.push({id:uid(),nom:n,tel:$('#nt').value,adresse:$('#na').value});save();vClients()}
+function delClient(id){if(confirm('Supprimer ce client ? (ses factures restent)')){db.clients=db.clients.filter(c=>c.id!=id);save();vClients()}}
+
+/* ---------- Réglages ---------- */
+const SF=[['nom','Nom de l\'entreprise'],['slogan','Activité'],['adresse','Adresse'],['tel','Téléphone'],['email','Email'],['nif','NIF / RCCM'],['devise','Devise (ex. FCFA)'],['tva','TVA par défaut (%, 0 si aucune)'],['prefixe','Préfixe des numéros de facture'],['paiement','Moyens de paiement (Mobile Money, banque…)'],['conditions','Conditions de paiement']];
+function vSettings(){
+ $('#app').innerHTML=`
+ <div class="card"><b>Entreprise</b>
+ ${SF.map(([k,l])=>`<label>${l}</label>${k=='paiement'||k=='conditions'?`<textarea rows="2" oninput="db.settings.${k}=this.value;save()">${esc(db.settings[k])}</textarea>`:`<input value="${esc(db.settings[k])}" oninput="db.settings.${k}=this.value;save();hdr()">`}`).join('')}
+ </div>
+ <div class="card"><b>Logo</b>
+  <p class="muted">Le logo est lu dans le fichier <code>logo.jpg</code> placé à côté de l'application. Vous pouvez aussi en choisir un ici.</p>
+  <input type="file" accept="image/*" onchange="readLogo(this)">
+  ${db.settings.logo?'<div class="acts"><button class="btn s g" onclick="db.settings.logo=\'\';save();hdr();vSettings()">Revenir à logo.jpg</button></div>':''}
+ </div>
+ <div class="card"><b>Sauvegarde</b>
+  <p class="muted">Les données sont dans le navigateur de ce téléphone. Faites une sauvegarde régulièrement.</p>
+  <div class="acts">
+   <button class="btn y" onclick="exportDb()">Exporter (.json)</button>
+  </div>
+  <label>Importer une sauvegarde</label><input type="file" accept=".json,application/json" onchange="importDb(this)">
+ </div>`}
+function readLogo(inp){
+ const f=inp.files[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{const im=new Image();im.onload=()=>{
+  const k=Math.min(1,400/Math.max(im.width,im.height)),c=document.createElement('canvas');
+  c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  db.settings.logo=c.toDataURL('image/png');save();hdr();vSettings()};im.src=r.result};
+ r.readAsDataURL(f)}
+function exportDb(){
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,1)],{type:'application/json'}));
+ a.download='tepg-facturation-'+today()+'.json';a.click()}
+function importDb(inp){
+ const f=inp.files[0];if(!f)return;const r=new FileReader();
+ r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.settings||!d.invoices)throw 0;
+  if(confirm('Remplacer toutes les données actuelles par cette sauvegarde ?')){db=d;db.counter=db.counter||{};save();hdr();go('list')}}
+  catch(e){alert('Fichier de sauvegarde invalide.')}};
+ r.readAsText(f)}
+
+hdr();go('list');
+</script>
+</body>
+</html>
